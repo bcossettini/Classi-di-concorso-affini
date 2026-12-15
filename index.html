@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Affinità tutor e tirocinante</title>
+<meta name="description" content="Strumento per il tirocinio diretto eCampus: dato il tirocinante e la scuola ospitante, mostra quali classi di concorso possono fare da tutor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: colonna di selezione a sinistra, esito e classifica a destra; una sola schermata di lavoro */
+:root{
+  --bg:#f4f5f2; --panel:#ffffff; --ink:#1c2a2e; --muted:#5d6b6f; --line:#dfe3df;
+  --accent:#0f5c63; --accent-ink:#ffffff; --neutral:#eceee9;
+  --good:#1f7a45; --good-bg:#dff1e5; --warn:#8a5a00; --warn-bg:#fbebc8; --bad:#a3262a; --bad-bg:#f8dcdc;
+  --c0:#f6c58b; --c1:#b7d4f0; --c2:#d9c6ee; --c3:#c5e3b0; --c4:#f2b8c6; --c5:#bfe3df; --c6:#f0e08a; --c7:#d8cbb8;
+  --cink:#2a2118;
+  --display:'Fraunces',Georgia,serif; --body:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12191b; --panel:#1b2427; --ink:#e7eeee; --muted:#9fb0b3; --line:#2e3b3f;
+  --accent:#5cc2c9; --accent-ink:#0b1a1c; --neutral:#263033;
+  --good:#7fd6a0; --good-bg:#1d3a29; --warn:#f0c46a; --warn-bg:#40320f; --bad:#f19a9d; --bad-bg:#43191b;
+  --c0:#8a5a24; --c1:#2f5a85; --c2:#5b4580; --c3:#456b2d; --c4:#84394d; --c5:#2c6560; --c6:#7a6c1c; --c7:#5b5140;
+  --cink:#f4efe8; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#12191b; --panel:#1b2427; --ink:#e7eeee; --muted:#9fb0b3; --line:#2e3b3f;
+  --accent:#5cc2c9; --accent-ink:#0b1a1c; --neutral:#263033;
+  --good:#7fd6a0; --good-bg:#1d3a29; --warn:#f0c46a; --warn-bg:#40320f; --bad:#f19a9d; --bad-bg:#43191b;
+  --c0:#8a5a24; --c1:#2f5a85; --c2:#5b4580; --c3:#456b2d; --c4:#84394d; --c5:#2c6560; --c6:#7a6c1c; --c7:#5b5140;
+  --cink:#f4efe8; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-direction:column;gap:4px;margin-bottom:18px}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(26px,4vw,36px);margin:0;text-wrap:balance;letter-spacing:-.01em}
+.sub{color:var(--muted);max-width:70ch;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:700}
+.step{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.step label{font-weight:600;font-size:13.5px;display:flex;gap:8px;align-items:center}
+.num{width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;display:inline-grid;place-items:center;flex:none}
+select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:42px}
+select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+.subjlist{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto}
+.subjlist label{display:flex;gap:9px;align-items:flex-start;font-weight:400;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.subjlist input{margin-top:3px;accent-color:var(--accent)}
+.subjlist small{display:block;color:var(--muted);font-size:12px}
+.linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:2px 0;text-decoration:underline;align-self:flex-start}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.hero{grid-template-columns:1fr}}
+.metric{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.metric .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.metric .v{font-family:var(--display);font-size:52px;line-height:1.05;font-variant-numeric:tabular-nums;margin:4px 0 6px}
+.metric .d{font-size:13px;color:var(--muted)}
+.bar{height:10px;background:var(--neutral);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px}
+.pill.piena{background:var(--good-bg);color:var(--good)}
+.pill.buona{background:var(--warn-bg);color:var(--warn)}
+.pill.parz{background:var(--bad-bg);color:var(--bad)}
+.pill.zero{background:var(--bad-bg);color:var(--bad)}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.note{border-left:4px solid var(--accent);background:var(--bg);padding:9px 12px;border-radius:0 8px 8px 0;font-size:13.5px}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+@media(max-width:620px){.cmp{grid-template-columns:minmax(0,1fr)}}
+.col h3{font-size:13px;margin:0 0 8px;font-weight:700}
+.col h3 span{color:var(--muted);font-weight:500}
+.chip{border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:14px;background:var(--neutral);border:1px solid transparent}
+.chip small{display:block;font-size:12px;opacity:.75}
+.chip.on{color:var(--cink);border-color:rgba(0,0,0,.12)}
+.chip.off{border-style:dashed;border-color:var(--line);color:var(--muted)}
+.chip .tag{font-size:11.5px;font-weight:700;float:right;margin-left:8px}
+.rank{width:100%;border-collapse:collapse;font-size:14px}
+.rank th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.rank td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.rank tr.sel td{background:var(--neutral)}
+.rank button{all:unset;cursor:pointer;color:var(--ink)}
+.rank button:hover b{text-decoration:underline}
+.rank button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.rank .nm{color:var(--muted);font-size:12.5px;display:block}
+.mini{display:flex;align-items:center;gap:8px;min-width:130px}
+.mini .bar{margin:0;flex:1;height:8px}
+.mini span{font-variant-numeric:tabular-nums;font-weight:600;min-width:42px;text-align:right}
+.tablewrap{overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+.stack{display:flex;flex-direction:column;gap:16px}
+.tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.tab{font:inherit;font-weight:600;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:42px}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pill.crit{background:var(--neutral);color:var(--ink)}
+.pill.c1{background:#0f5c63;color:#fff}.pill.c2{background:#4a8a90;color:#fff}.pill.c3{background:var(--neutral);color:var(--ink)}
+.rank td small{display:block;color:var(--muted);font-size:12px;max-width:46ch}
+footer{margin-top:20px;color:var(--muted);font-size:12.5px;max-width:100ch}
+footer p{margin:4px 0}
+.err{padding:16px;color:var(--bad)}
+.flag{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-weight:600;cursor:pointer}
+.flag input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent)}
+.flag small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+.tit{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.tit h3{font-size:13px;margin:0 0 8px}
+.tit ul{margin:6px 0 0;padding-left:18px;font-size:13.5px;columns:2;column-gap:24px}
+@media(max-width:620px){.tit ul{columns:1}}
+.tit details{margin-top:6px;font-size:13px}
+.tit summary{cursor:pointer;color:var(--accent)}
+.note+.note{margin-top:8px}
+.dlist{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Affinità tra tutor e tirocinante</h1>
+  <p class="sub">Per il tirocinio diretto eCampus. Tutte le classi di concorso A e B. Tre schede: verificare l'affinità tra un tirocinante e un tutor già individuato; partire dal tirocinante e dall'indirizzo della scuola per scoprire quali CdC possono fare da tutor; consultare in quali indirizzi una CdC può insegnare e con quali materie.</p>
+  <p class="hint" id="reform" style="margin-top:8px"></p>
+</header>
+<div class="tabs" role="tablist" aria-label="Modo d'uso">
+  <button type="button" class="tab" role="tab" id="tab1" aria-selected="true" data-mode="1">1 · Verifica tirocinante e tutor</button>
+  <button type="button" class="tab" role="tab" id="tab2" aria-selected="false" data-mode="2">2 · Chi può fare da tutor?</button>
+  <button type="button" class="tab" role="tab" id="tab3" aria-selected="false" data-mode="3">3 · Dove insegna una CdC</button>
+</div>
+<label class="flag" id="flagbox"><input type="checkbox" id="flag-tit"><span>Confronta anche i titoli di accesso<small>Mostra i titoli di accesso uguali nelle due CdC (tirocinante e tutor). La selezione dei tutor resta quella dei criteri 1-3, non cambia.</small></span></label>
+<div id="mode1">
+
+<div class="grid">
+  <section class="card" aria-label="Dati di ingresso">
+    <h2>Dati di ingresso</h2>
+    <div class="step">
+      <label for="sel-trainee"><span class="num">1</span>Classe di concorso del tirocinante</label>
+      <select id="sel-trainee"></select>
+    </div>
+    <div class="step">
+      <label for="sel-tutor"><span class="num">2</span>Classe di concorso del tutor</label>
+      <select id="sel-tutor"></select>
+      <p class="hint" id="tutor-hint"></p>
+    </div>
+    <div class="step" id="step-unit">
+      <label for="sel-unit"><span class="num">3</span>Indirizzo, articolazione, opzione</label>
+      <select id="sel-unit"></select>
+      <p class="hint" id="unit-hint"></p>
+    </div>
+    <div class="step" id="step-subj">
+      <label id="lbl-subj"><span class="num">4</span>Materie che il tutor insegna qui</label>
+      <div class="subjlist" id="subjlist" role="group" aria-labelledby="lbl-subj"></div>
+      <button type="button" class="linkbtn" id="reset-subj">Ripristina le materie previste dalla Tabella A</button>
+      <p class="hint">Le materie sono precompilate dalla Tabella A. Togli quelle che il tutor non insegna davvero in questa scuola.</p>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card" aria-live="polite" aria-label="Esito">
+      <h2>Esito</h2>
+      <div id="result"></div>
+    </section>
+    <section class="card" id="rankcard" aria-label="Indirizzi del tutor">
+      <h2>Indirizzi in cui insegna il tutor</h2>
+      <p class="hint" style="margin-bottom:10px">Ordinati per copertura. Clicca una riga per selezionare l'indirizzo.</p>
+      <div class="tablewrap"><table class="rank" id="rank"></table></div>
+    </section>
+  </div>
+</div>
+</div>
+
+<div id="mode2" hidden>
+<div class="grid">
+  <section class="card" aria-label="Dati di ingresso">
+    <h2>Dati di ingresso</h2>
+    <div class="step">
+      <label for="sel2-trainee"><span class="num">1</span>Classe di concorso del tirocinante</label>
+      <select id="sel2-trainee"></select>
+    </div>
+    <div class="step" id="step2-unit">
+      <label for="sel2-unit"><span class="num">2</span>Indirizzo, articolazione, opzione della scuola</label>
+      <select id="sel2-unit"></select>
+      <p class="hint" id="unit2-hint"></p>
+    </div>
+  </section>
+  <section class="card" aria-live="polite" aria-label="CdC tutor ammesse">
+    <h2>Classi di concorso che possono fare da tutor</h2>
+    <div id="res2"></div>
+  </section>
+</div>
+</div>
+
+<div id="mode3" hidden>
+<div class="grid">
+  <section class="card" aria-label="Dati di ingresso">
+    <h2>Consultazione</h2>
+    <div class="step">
+      <label for="sel3-class"><span class="num">1</span>Classe di concorso</label>
+      <select id="sel3-class"></select>
+    </div>
+    <div class="step" id="step3-unit">
+      <label for="sel3-unit"><span class="num">2</span>Indirizzo, articolazione, opzione</label>
+      <select id="sel3-unit"></select>
+      <p class="hint" id="unit3-hint"></p>
+    </div>
+  </section>
+  <div class="stack">
+    <section class="card" aria-live="polite" aria-label="Materie insegnabili">
+      <h2>Materie insegnabili nell'indirizzo</h2>
+      <div id="res3"></div>
+    </section>
+    <section class="card" aria-label="Indirizzi della CdC">
+      <h2>Indirizzi in cui la CdC può insegnare</h2>
+      <p class="hint" style="margin-bottom:10px">Clicca una riga per vedere le materie.</p>
+      <div class="tablewrap"><table class="rank" id="rank3"></table></div>
+    </section>
+  </div>
+</div>
+</div>
+
+<footer>
+  <p><b>CdC A: criteri in ordine di priorità.</b> 1) stessa classe di concorso; 2) materie in comune con il tutor della scuola (copertura). Le CdC accorpate dal DM 255/2023 sono ormai una CdC sola e quindi rientrano nel criterio 1. Si passa al criterio successivo solo se il precedente non trova un tutor.</p>
+  <p><b>Come si calcola.</b> Copertura = materie del tirocinante che il tutor insegna anche, divise per le materie del tirocinante. Pertinenza = materie in comune divise per le materie del tutor. Ogni materia pesa uguale. Fasce proposte: piena 100%, buona 60–99%, parziale sotto il 60% (non consigliata). Le soglie sono una proposta da validare con eCampus.</p>
+  <p><b>CdC accorpate dal DM 255/2023.</b> Lo strumento usa i codici e le denominazioni del DM 255/2023 (Tabella A): A-01 (ex A-01 e A-17), A-12 (ex A-12 e A-22 italiano del I grado), A-22 lingue e culture straniere (ex A-24 e A-25), A-30 (ex A-29 e A-30), A-48 (ex A-48 e A-49), A-70 (ex A-70 e A-72) e A-71 (ex A-71 e A-73). Ogni CdC accorpata ha l'elenco delle scuole di I e di II grado delle CdC di partenza, con le materie della Tabella A del DPR 19/2016. I titoli di accesso delle CdC accorpate sono l'unione di quelli delle CdC di partenza (DPR 19/2016): non sono ancora riletti dalla Tabella A del DM 255/2023.</p>\n  <p><b>CdC B.</b> Un tirocinante di CdC B può avere come tutor: la stessa CdC B; una CdC A in compresenza con essa (Tabella B, DPR 19/2016); un'altra CdC B che nello stesso indirizzo ha le stesse materie, con copertura e pertinenza calcolate come per le CdC A. Per le CdC B le «materie» sono i laboratori e le discipline in compresenza della Tabella B (confrontati per nome, senza il periodo). Un tirocinante di CdC A non può avere un tutor di CdC B. Le CdC B-29…B-33 e le voci «ad esaurimento» non sono riportate.</p>
+  <p><b>Norme utilizzate.</b> DPR 14/02/2016 n. 19, Tabelle A, A/1 e B (CdC, titoli di accesso, materie, compresenze); DM 22/12/2023 n. 255 (CdC accorpate); DM 20/11/2023 n. 221 (requisiti di accesso aggiornati per A-26 e A-28); DM 19/02/2026 n. 29 e DM 29/04/2026 n. 71 (riforma degli istituti tecnici, classi prime dal 2026/27); DM 09/05/2017 n. 259 con allegati (quadri orari e CdC per ordinamento); DPCM 04/08/2023 (percorsi abilitanti 60 CFU, tirocinio diretto); nota MUR-MIM 28/06/2024 n. 7845 (tirocinio in discipline affini).</p>
+  <p><b>Istituti tecnici, riforma.</b> Dalle classi prime 2026/27 le materie e le CdC sono quelle del DM 71/2026 (allegato A per l'area generale, allegati 1-11 per gli indirizzi e le articolazioni); le altre classi seguono l'ordinamento del DM 259/2017. Lo strumento sposta in automatico di un anno scolastico per volta le classi con il nuovo ordinamento e dal 2027/28 toglie le materie del vecchio primo biennio. Non sono ancora inseriti il percorso Enotecnico (allegato 12), le compresenze delle CdC B del nuovo ordinamento e gli istituti professionali.</p>\n  <p><b>Limiti.</b> Le materie delle CdC A sono confrontate per nome nella Tabella A (DPR 19/2016), senza il periodo (1° biennio, 2° biennio e 5° anno). Materie con nomi composti non coincidono con quelle singole. A-23 non ha indirizzi né materie: solo la stessa CdC. Le CdC di Bolzano (A-81, A-83, A-84) hanno il proprio elenco e non compaiono come tutor nelle altre CdC. Per le sette CdC accorpate dal DM 255/2023 le materie restano quelle della Tabella A del DPR 19/2016, non ancora riprese dalla Tabella A del decreto. Con il flag «Confronta anche i titoli di accesso» si vedono i titoli (lauree magistrali, diplomi accademici) comuni a tirocinante e tutor, letti dalla Tabella A: l'informazione non modifica la scelta dei tutor. Verifica sempre la nota MUR-MIM 7845 del 28/06/2024 e le regole del tuo ateneo.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+var DATA=null;
+var ACCORPATE=[];
+var $=function(id){return document.getElementById(id)};
+var EMPTY='<option value="">— nessuna selezione —</option>';
+var st={trainee:"",unit:-1,tutor:"",off:{}};
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function pct(x){return Math.round(x*100)}
+function band(c){return c>=1?["piena","Affinità piena"]:c>=0.6?["buona","Affinità buona"]:c>0?["parz","Parziale, non consigliata"]:["zero","Nessuna materia in comune"]}
+function accorpate(a,b){return ACCORPATE.some(function(p){return (p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a)})}
+function isB(k){return !!(DATA.classes[k]&&DATA.classes[k].B)}
+function bTutors(k){var o={};((DATA.classes[k]&&DATA.classes[k].B&&DATA.classes[k].B.d)||[]).forEach(function(x){x[1].forEach(function(a){o[a]=1})});return Object.keys(o).sort(function(x,y){return x.localeCompare(y,"it",{numeric:true})})}
+function special(k){return !!k&&!unitsOf(k).length}
+function compres(){return !!st.trainee&&!!st.tutor&&isB(st.trainee)&&!isB(st.tutor)&&st.tutor!==st.trainee}
+function noUnits(){return special(st.trainee)||compres()}
+function cnote(k){var c=DATA.classes[k];if(!c)return "";var h="";if(c.n)h+='<p class="note">'+esc(c.n)+'</p>';if(c.B){if(c.B.n)h+='<p class="note">'+esc(c.B.n)+'</p>';if(c.B.aff)h+='<p class="note">'+esc(c.B.aff)+' Questa affinità non è attiva nello strumento.</p>'}return h}
+function discFor(k,t){return ((DATA.classes[k].B&&DATA.classes[k].B.d)||[]).filter(function(x){return x[1].indexOf(t)>=0}).map(function(x){return x[0]})}
+function T(k){return DATA.titoli&&DATA.titoli[k]}
+function inter(a,b){var sb={};b.forEach(function(x){sb[x.toLowerCase()]=1});return a.filter(function(x){return sb[x.toLowerCase()]})}
+function commonTitles(a,b){
+  var x=T(a),y=T(b);if(!x||!y) return null;
+  var r={same:a===b,lm:[],da:[],altri:[],both:false,anyx:x.all,anyy:y.all};
+  if(r.same){r.lm=x.lm.slice();r.da=x.da.slice();r.altri=x.altri.slice();r.both=x.all;return r}
+  r.both=x.all&&y.all;
+  r.lm=inter(x.lm,y.lm);
+  r.da=inter(x.da,y.da);r.altri=inter(x.altri,y.altri);
+  return r;
+}
+function tcount(r){return r?(r.lm.length+r.da.length+r.altri.length+(r.both?1:0)):0}
+function lmLabel(c){var n=DATA.lmnames&&DATA.lmnames[c];return c+(n?" · "+n:"")}
+function titOn(){return $("flag-tit").checked}
+function titHtml(a,b){
+  if(!titOn()) return "";
+  var h='<div class="tit"><h3>Titoli di accesso in comune</h3>';
+  if(isB(a)||isB(b)) return h+'<p class="hint">Le CdC B hanno come titolo diplomi di scuola secondaria e qualifiche professionali (Tabella B): non sono confrontabili con le lauree delle CdC A. Per le CdC B vale la regola della compresenza.</p></div>';
+  var r=commonTitles(a,b);
+  if(!r) return h+'<p class="hint">Titoli di accesso non disponibili per una delle due CdC.</p></div>';
+  if(r.same) return h+'<p class="hint">Stessa classe di concorso: i titoli di accesso coincidono.</p></div>';
+  var n=tcount(r);
+  h+='<div class="badges" style="margin:0 0 8px"><span class="pill '+(n?'piena':'zero')+'">'+(n?n+(n===1?' titolo in comune':' titoli in comune'):'Nessun titolo in comune')+'</span></div>';
+  if(r.both) h+='<p class="hint">Entrambe le CdC ammettono qualsiasi laurea magistrale (LM-tutte).</p>';
+  else if(r.anyx) h+='<p class="hint">Nota: il tirocinante accede con qualsiasi laurea magistrale; questo non entra nel conteggio, che considera solo titoli uguali nei due elenchi.</p>';
+  else if(r.anyy) h+='<p class="hint">Nota: il tutor accede con qualsiasi laurea magistrale; questo non entra nel conteggio, che considera solo titoli uguali nei due elenchi.</p>';
+  function list(title,arr,f){if(!arr.length) return "";var li=arr.map(function(x){return '<li>'+esc(f?f(x):x)+'</li>'}).join("");
+    return arr.length>10?'<details><summary>'+title+' ('+arr.length+')</summary><ul>'+li+'</ul></details>':'<p class="hint" style="margin:8px 0 0"><b>'+title+'</b></p><ul>'+li+'</ul>'}
+  h+=list("Lauree magistrali (DM 270/2004)",r.lm,lmLabel)+list("Diplomi accademici di II livello",r.da)+list("Altri titoli",r.altri);
+  h+='<p class="hint" style="margin-top:10px">Titoli letti dalla Tabella A (DPR 19/2016; per A-26 e A-28 dalla Tabella A del DM 221/2023). Le condizioni (esami e crediti richiesti, diplomi congiunti) non sono verificate.</p></div>';
+  return h;
+}
+function titCell(a,b){
+  if(isB(a)||isB(b)) return '<td><small>n.d. (CdC B)</small></td>';
+  var r=commonTitles(a,b);if(!r) return '<td><small>n.d.</small></td>';
+  if(r.same) return '<td><small>coincidono</small></td>';
+  var n=tcount(r);if(!n) return '<td><small>nessuno</small></td>';
+  var l=r.lm.map(lmLabel).concat(r.da,r.altri);
+  var sum=r.both?'qualsiasi LM':n+(n===1?' titolo':' titoli');
+  return '<td><details><summary>'+sum+'</summary><small>'+esc(l.slice(0,40).join("; "))+(l.length>40?'; …':'')+'</small></details></td>';
+}
+function cname(k){var c=DATA.classes[k];return k+" · "+(c?c.den:"")}
+function schoolYear(){var n=new Date();return n.getMonth()>=8?n.getFullYear():n.getFullYear()-1}
+function applyReform(){
+  var R=DATA.meta&&DATA.meta.riforma;if(!R)return;
+  var n=Math.max(1,Math.min(5,schoolYear()-R.inizio+1)),sy=schoolYear();
+  DATA.reformN=n;
+  var oldBien=function(i){return !/^1° biennio/.test((DATA.subjects[i][1]||""))};
+  Object.keys(DATA.units).forEach(function(c){
+    DATA.units[c]=DATA.units[c].filter(function(u){
+      var ok=null;
+      if(u.y){ok=function(i){var yy=u.y[i];return !!yy&&yy.some(function(v){return v<=n})}}
+      else if(n>=2&&/^Istituto tecnico/.test(u.l)&&u.l.indexOf(R.tipo)!==0){ok=oldBien}
+      if(!ok)return true;
+      u.a=u.a.filter(ok);
+      Object.keys(u.t).forEach(function(T){u.t[T]=u.t[T].filter(ok)});
+      return u.a.length>0;
+    });
+  });
+  var cl=[];for(var k=1;k<=n;k++)cl.push(k+"ª");
+  var e=document.getElementById("reform");
+  if(e)e.textContent="Anno scolastico "+sy+"/"+String(sy+1).slice(-2)+": istituti tecnici con il nuovo ordinamento (DM 29/2026 e DM 71/2026) nelle classi "+cl.join(", ")+(n<5?"; nelle altre classi vale l'ordinamento precedente":"; l'ordinamento precedente è esaurito")+". L'avanzamento di un anno per volta è automatico a settembre.";
+}
+function subj(i){return DATA.subjects[i]}
+function unitsOf(t){return DATA.units[t]||[]}
+function curUnit(){return st.unit>=0?unitsOf(st.trainee)[st.unit]:undefined}
+function calc(a,tsubs){
+  var set={};tsubs.forEach(function(i){set[i]=1});
+  var common=a.filter(function(i){return set[i]});
+  var cop=a.length?common.length/a.length:0;
+  var per=tsubs.length?common.length/tsubs.length:0;
+  return {common:common,cop:cop,per:per};
+}
+function shortUnit(l){
+  var p=l.split(" - ");
+  if(p.length===2&&/^opzione/i.test(p[1])) return p[0]+", "+p[1];
+  return p.length>2?p.slice(2).join(" - "):(p.length>1?p[1]:l);
+}
+function typeOf(l){return l.split(" - ")[0]}
+
+function fillTrainee(){
+  var keys=Object.keys(DATA.classes).sort(function(x,y){return x.localeCompare(y,"it",{numeric:true})});
+  var html=EMPTY,g={},order=[];
+  keys.forEach(function(k){var c=DATA.classes[k];
+    var gr=isB(k)?"CdC B (laboratori, Tabella B)":c.grado==="non indicato"?"CdC senza indirizzi in Tabella A":"CdC A, scuola secondaria di "+c.grado;
+    if(!g[gr]){g[gr]=[];order.push(gr)}g[gr].push(k)});
+  order.sort(function(x,y){var r=function(t){return t.indexOf("II grado")>=0?0:t.indexOf("I grado")>=0?1:t.indexOf("senza")>=0?2:3};return r(x)-r(y)});
+  order.forEach(function(gr){
+    html+='<optgroup label="'+esc(gr)+'">'+g[gr].map(function(k){return '<option value="'+k+'">'+esc(cname(k))+'</option>'}).join("")+'</optgroup>';
+  });
+  $("sel-trainee").innerHTML=html;$("sel2-trainee").innerHTML=html;
+}
+function tsubsFor(u,b){return b===st.trainee?u.a:(u.t[b]||null)}
+function unitRows(){
+  var rows=[];
+  if(!st.trainee||!st.tutor) return rows;
+  unitsOf(st.trainee).forEach(function(u,i){
+    var ts=tsubsFor(u,st.tutor);
+    if(ts&&ts.length) rows.push({i:i,u:u,r:calc(u.a,ts)});
+  });
+  rows.sort(function(x,y){return y.r.cop-x.r.cop||y.r.per-x.r.per||(x.u.l<y.u.l?-1:1)});
+  return rows;
+}
+function fillTutor(){
+  var html=EMPTY,best={},bt=[];
+  if(st.trainee&&special(st.trainee)){
+    html+='<option value="'+st.trainee+'">'+esc(st.trainee)+' · stessa CdC del tirocinante</option>';
+    if(st.tutor&&st.tutor!==st.trainee) st.tutor="";
+  } else if(st.trainee){
+    unitsOf(st.trainee).forEach(function(u){Object.keys(u.t).forEach(function(b){var c=calc(u.a,u.t[b]).cop;if(!(b in best)||c>best[b])best[b]=c})});
+    bt=isB(st.trainee)?bTutors(st.trainee):[];
+    html+='<option value="'+st.trainee+'">'+esc(st.trainee)+' · stessa CdC del tirocinante</option>';
+    html+=bt.map(function(b){return '<option value="'+b+'">'+esc(cname(b))+' — in compresenza</option>'}).join("");
+    html+=Object.keys(best).filter(function(b){return best[b]>0}).sort(function(x,y){return x.localeCompare(y,'it',{numeric:true})}).map(function(b){return '<option value="'+b+'">'+esc(cname(b))+' — fino al '+pct(best[b])+'%</option>'}).join("");
+    if(st.tutor&&st.tutor!==st.trainee&&bt.indexOf(st.tutor)<0&&!(st.tutor in best&&best[st.tutor]>0)) st.tutor="";
+  } else st.tutor="";
+  $("sel-tutor").innerHTML=html;
+  $("sel-tutor").value=st.tutor;
+  $("tutor-hint").textContent=!st.trainee?"Scegli prima la CdC del tirocinante.":isB(st.trainee)?"CdC B: tutor ammessi sono la stessa CdC, le CdC A in compresenza (Tabella B) e le altre CdC B che insegnano le stesse materie nello stesso indirizzo. Le CdC B non hanno un tutor A fuori dalla compresenza.":special(st.trainee)?"Questa CdC non ha indirizzi in Tabella A: tutor ammessa solo la stessa CdC.":"Elenco: CdC A che insegnano almeno in un indirizzo con materie del tirocinante. Le CdC B non possono fare da tutor a un tirocinante di CdC A.";
+}
+function fillUnit(){
+  var sp=noUnits();$("step-unit").hidden=sp;$("step-subj").hidden=sp;$("rankcard").hidden=sp;
+  var rows=unitRows(),html=EMPTY,groups={};
+  rows.forEach(function(x){var t=typeOf(x.u.l);(groups[t]=groups[t]||[]).push(x)});
+  Object.keys(groups).sort().forEach(function(t){
+    html+='<optgroup label="'+esc(t)+'">'+groups[t].map(function(x){
+      return '<option value="'+x.i+'">'+esc(shortUnit(x.u.l))+' — '+pct(x.r.cop)+'%</option>'}).join("")+'</optgroup>';
+  });
+  if(st.unit>=0&&!rows.some(function(x){return x.i===st.unit})) st.unit=-1;
+  $("sel-unit").innerHTML=html;
+  $("sel-unit").value=st.unit>=0?st.unit:"";
+  var u=curUnit();
+  $("unit-hint").textContent=u?"Materie del tirocinante qui: "+u.a.length+". Percorso completo: "+u.l:(st.tutor?"Scegli l'indirizzo in cui il tutor insegna ("+rows.length+" disponibili).":"Scegli prima la CdC del tutor.");
+}
+function tutorSubs(){
+  var u=curUnit();
+  if(!u||!st.tutor) return [];
+  return (tsubsFor(u,st.tutor)||[]).slice();
+}
+function fillSubjList(){
+  var all=tutorSubs(),html="";
+  if(!st.tutor){$("subjlist").innerHTML='<p class="hint">Scegli la CdC del tutor per vedere le sue materie.</p>';return}
+  if(st.tutor===st.trainee){$("subjlist").innerHTML='<p class="hint">Stessa classe di concorso: il tutor insegna tutte le materie del tirocinante.</p>';return}
+  all.forEach(function(i){
+    var s=subj(i),off=st.off[i];
+    html+='<label><input type="checkbox" data-i="'+i+'"'+(off?"":" checked")+'><span>'+esc(s[0])+(s[1]?'<small>'+esc(s[1])+'</small>':'')+'</span></label>';
+  });
+  $("subjlist").innerHTML=html||'<p class="hint">Nessuna materia.</p>';
+}
+function activeTutorSubs(){
+  return tutorSubs().filter(function(i){return !st.off[i]});
+}
+function renderSpecial(){
+  var h="";
+  if(!st.tutor) h='<p class="hint">Scegli la CdC del tutor per vedere se è ammessa.</p>';
+  else if(st.tutor===st.trainee) h='<div class="badges" style="margin-top:0"><span class="pill piena">Ammessa</span></div><p class="note" style="margin-top:12px">Stessa classe di concorso: il tutor è sempre ammesso.</p>';
+  else {
+    var d=discFor(st.trainee,st.tutor);
+    h='<div class="badges" style="margin-top:0"><span class="pill piena">Ammessa</span></div><p class="note" style="margin-top:12px">La CdC A <b>'+esc(st.tutor)+'</b> è in compresenza con la CdC B <b>'+esc(st.trainee)+'</b> nelle discipline:</p><ul class="dlist">'+d.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul>';
+  }
+  h+=cnote(st.trainee);
+  if(st.tutor) h+=titHtml(st.trainee,st.tutor);
+  h+='<p class="hint" style="margin-top:12px">Regola: B → tutor A solo se in compresenza; B → altra CdC B come per le CdC A (stesse materie, stesso indirizzo); A → tutor B no.</p>';
+  $("result").innerHTML=h;
+}
+function render(){
+  if(st.trainee&&noUnits()){renderSpecial();return}
+  var u=curUnit();
+  if(!u){
+    var msg=!st.trainee?"Scegli la CdC del tirocinante, quella del tutor e l'indirizzo per vedere l'esito.":!st.tutor?"Scegli la CdC del tutor per vedere gli indirizzi in cui insegna.":"Scegli l'indirizzo, oppure clicca una riga dell'elenco qui sotto.";
+    $("result").innerHTML='<p class="hint">'+esc(msg)+'</p>';
+    drawRank();
+    return;
+  }
+  var a=u.a,ts=activeTutorSubs();
+  var same=st.tutor===st.trainee, acc=!same&&accorpate(st.trainee,st.tutor);
+  var r=calc(a,ts),b=band(r.cop);
+  var comm={};r.common.forEach(function(i){comm[i]=1});
+  var color={};a.forEach(function(i,k){color[i]="var(--c"+(k%8)+")"});
+  var h=cnote(st.trainee)+'<div class="hero">';
+  h+='<div class="metric"><div class="k">Copertura</div><div class="v">'+pct(r.cop)+'%</div><div class="d">'+r.common.length+' di '+a.length+' materie del tirocinante sono insegnate dal tutor</div><div class="bar"><i style="width:'+pct(r.cop)+'%"></i></div></div>';
+  h+='<div class="metric"><div class="k">Pertinenza</div><div class="v">'+pct(r.per)+'%</div><div class="d">'+r.common.length+' di '+ts.length+' materie del tutor rientrano nelle competenze del tirocinante</div><div class="bar"><i style="width:'+pct(r.per)+'%"></i></div></div>';
+  h+='</div><div class="badges"><span class="pill '+b[0]+'">'+b[1]+'</span></div>';
+  if(u.n) h+='<p class="note" style="margin-top:12px">'+esc(u.n)+'</p>';
+  if(same) h+='<p class="note" style="margin-top:12px">Stessa classe di concorso: il tutor è sempre ammesso.</p>';
+  if(acc) h+='<p class="note" style="margin-top:12px"><b>CdC accorpate dal DM 255/2023.</b> '+esc(st.trainee)+' e '+esc(st.tutor)+' sono ora una CdC unica: il tutor è ammesso a prescindere dalla percentuale.</p>';
+  if(!ts.length&&!same) h+='<p class="note" style="margin-top:12px">Nessuna materia selezionata per il tutor: seleziona almeno una materia al punto 4.</p>';
+  h+='<div class="cmp"><div class="col"><h3>Materie del tirocinante <span>· '+esc(st.trainee)+'</span></h3>';
+  a.forEach(function(i){
+    var s=subj(i),on=comm[i]||same;
+    h+='<div class="chip '+(on?'on':'off')+'" style="'+(on?'background:'+color[i]:'')+'"><span class="tag">'+(on?'insegnata dal tutor':'non coperta')+'</span>'+esc(s[0])+(s[1]?'<small>'+esc(s[1])+'</small>':'')+'</div>';
+  });
+  h+='</div><div class="col"><h3>Materie del tutor <span>· '+esc(st.tutor)+'</span></h3>';
+  if(same){h+='<p class="hint">Uguali a quelle del tirocinante.</p>'}
+  else ts.forEach(function(i){
+    var s=subj(i),on=comm[i];
+    h+='<div class="chip '+(on?'on':'')+'" style="'+(on?'background:'+(color[i]||'var(--neutral)'):'')+'">'+(on?'<span class="tag">in comune</span>':'')+esc(s[0])+(s[1]?'<small>'+esc(s[1])+'</small>':'')+'</div>';
+  });
+  h+='</div></div>';
+  h+='<div class="legend"><span><i class="sw" style="background:var(--c1)"></i>materia in comune (stesso colore nelle due colonne)</span><span><i class="sw" style="background:var(--neutral)"></i>materia solo del tutor</span><span><i class="sw" style="border:1px dashed var(--muted)"></i>materia del tirocinante non coperta</span></div>';
+  h+=titHtml(st.trainee,st.tutor);
+  h+='<p class="hint" style="margin-top:10px">Tirocinio in: '+esc(u.l)+'</p>';
+  $("result").innerHTML=h;
+  drawRank();
+}
+function drawRank(){
+  var rows=unitRows(),t='<thead><tr><th>Indirizzo, articolazione, opzione</th><th>Copertura</th><th>Pertinenza</th><th>Fascia</th></tr></thead><tbody>';
+  var acc=st.tutor&&st.tutor!==st.trainee&&accorpate(st.trainee,st.tutor);
+  rows.forEach(function(x){
+    var bb=band(x.r.cop),note=acc?'<span class="pill piena">accorpata</span>':'<span class="pill '+bb[0]+'">'+bb[1].split(",")[0]+'</span>';
+    t+='<tr class="'+(x.i===st.unit?'sel':'')+'"><td><button type="button" data-u="'+x.i+'"><b>'+esc(shortUnit(x.u.l))+'</b><span class="nm">'+esc(typeOf(x.u.l))+'</span></button></td>'+
+    '<td><div class="mini"><div class="bar"><i style="width:'+pct(x.r.cop)+'%"></i></div><span>'+pct(x.r.cop)+'%</span></div></td>'+
+    '<td><div class="mini"><div class="bar"><i style="width:'+pct(x.r.per)+'%"></i></div><span>'+pct(x.r.per)+'%</span></div></td><td>'+note+'</td></tr>';
+  });
+  if(!rows.length) t+='<tr><td colspan="4" class="hint">'+(st.tutor?"Il tutor non insegna in indirizzi con materie del tirocinante.":"Scegli la CdC del tutor.")+'</td></tr>';
+  $("rank").innerHTML=t+'</tbody>';
+}
+function setTrainee(k,tutor,unitHint){
+  st.trainee=k;st.unit=-1;st.off={};st.tutor=tutor||"";
+  fillTutor();
+  if(st.tutor&&unitHint){var rs=unitRows();for(var i=0;i<rs.length;i++){if(rs[i].u.l.indexOf(unitHint)>=0){st.unit=rs[i].i;break}}}
+  $("sel-trainee").value=k;
+  fillUnit();fillSubjList();render();
+}
+var st2={trainee:"",unit:-1};
+function fillUnit2(){
+  $("step2-unit").hidden=special(st2.trainee);
+  var html=EMPTY,groups={};
+  if(st2.trainee) unitsOf(st2.trainee).forEach(function(u,i){var t=typeOf(u.l);(groups[t]=groups[t]||[]).push({i:i,u:u})});
+  Object.keys(groups).sort().forEach(function(t){
+    html+='<optgroup label="'+esc(t)+'">'+groups[t].map(function(x){
+      var n=Object.keys(x.u.t).filter(function(b){return calc(x.u.a,x.u.t[b]).common.length>0}).length;
+      return '<option value="'+x.i+'">'+esc(shortUnit(x.u.l))+' — '+n+' CdC tutor</option>'}).join("")+'</optgroup>';
+  });
+  $("sel2-unit").innerHTML=html;
+  $("sel2-unit").value=st2.unit>=0?st2.unit:"";
+  var u=st2.unit>=0?unitsOf(st2.trainee)[st2.unit]:null;
+  $("unit2-hint").textContent=u?"Materie del tirocinante qui: "+u.a.length+". Percorso completo: "+u.l:(st2.trainee?"Scegli l'indirizzo della scuola ospitante.":"Scegli prima la CdC del tirocinante.");
+}
+function candidates(){
+  var u=st2.unit>=0?unitsOf(st2.trainee)[st2.unit]:null;
+  if(!u) return null;
+  var list=[],seen={};
+  list.push({b:st2.trainee,crit:1,r:{common:u.a,cop:1,per:1},miss:[]});seen[st2.trainee]=1;
+  if(isB(st2.trainee)) bTutors(st2.trainee).forEach(function(a){if(!seen[a]&&DATA.classes[a]){seen[a]=1;list.push({b:a,crit:2,comp:true,r:{common:[],cop:1,per:1},miss:[]})}});
+  if(!isB(st2.trainee)) ACCORPATE.forEach(function(p){var o=p[0]===st2.trainee?p[1]:p[1]===st2.trainee?p[0]:null;
+    if(o&&!seen[o]&&DATA.classes[o]){
+      var ts=u.t[o]||[],r=calc(u.a,ts);seen[o]=1;list.push({b:o,crit:2,r:r,miss:u.a.filter(function(i){return ts.indexOf(i)<0})})}});
+  Object.keys(u.t).forEach(function(b){
+    if(seen[b]) return;
+    var r=calc(u.a,u.t[b]);if(!r.common.length) return;
+    list.push({b:b,crit:3,r:r,miss:u.a.filter(function(i){return u.t[b].indexOf(i)<0})});
+  });
+  list.sort(function(x,y){return x.crit-y.crit||y.r.cop-x.r.cop||y.r.per-x.r.per||x.b.localeCompare(y.b,'it',{numeric:true})});
+  return {u:u,list:list};
+}
+function render2(){
+  if(st2.trainee&&special(st2.trainee)){
+    var t0='<p class="hint" style="margin-bottom:10px">Questa CdC non ha indirizzi in Tabella A: tutor ammessa solo la stessa CdC. Clicca la riga per il dettaglio nel modo 1.</p><div class="tablewrap"><table class="rank"><thead><tr><th>Classe di concorso del tutor</th><th>Criterio</th>'+(titOn()?'<th>Titoli in comune</th>':'')+'</tr></thead><tbody><tr><td><button type="button" data-b="'+st2.trainee+'"><b>'+esc(st2.trainee)+'</b><span class="nm">'+esc(DATA.classes[st2.trainee].den)+'</span></button></td><td><span class="pill c1">1 · stessa CdC</span></td>'+(titOn()?titCell(st2.trainee,st2.trainee):'')+'</tr></tbody></table></div>';
+    $("res2").innerHTML=t0+cnote(st2.trainee);return;
+  }
+  var c=candidates();
+  if(!c){$("res2").innerHTML='<p class="hint">'+(st2.trainee?"Scegli l'indirizzo della scuola ospitante per vedere le classi di concorso ammesse come tutor.":"Scegli la CdC del tirocinante e l'indirizzo della scuola.")+'</p>';return}
+  var lab={1:"1 · stessa CdC",2:"2 · accorpata",3:"2 · materie in comune"};
+  var isb=isB(st2.trainee);
+  var t='<p class="hint" style="margin-bottom:10px">Tirocinio in: '+esc(c.u.l)+'. Ordine di priorità: si passa al criterio successivo solo se il precedente non trova un tutor. Clicca una riga per aprire il dettaglio nel modo 1.</p><div class="tablewrap"><table class="rank"><thead><tr><th>Classe di concorso del tutor</th><th>Criterio</th><th>Copertura</th><th>Pertinenza</th><th>Fascia</th>'+(titOn()?'<th>Titoli in comune</th>':'')+'</tr></thead><tbody>';
+  c.list.forEach(function(x){
+    var bb=band(x.r.cop),fascia=x.crit<3?'<span class="pill piena">ammessa</span>':'<span class="pill '+bb[0]+'">'+bb[1].split(",")[0]+'</span>';
+    var miss=x.crit===3&&x.miss.length?'<small>Mancano: '+esc(x.miss.map(function(i){return subj(i)[0]}).join("; "))+'</small>':'';
+    t+='<tr><td><button type="button" data-b="'+x.b+'"><b>'+esc(x.b)+'</b><span class="nm">'+esc(DATA.classes[x.b]?DATA.classes[x.b].den:"")+'</span></button></td>'+
+    '<td><span class="pill c'+x.crit+'">'+(x.comp?'2 · compresenza':lab[x.crit])+'</span></td>'+
+    (x.crit===1?'<td colspan="2" class="hint">sempre ammessa</td>':x.comp?'<td colspan="2"><small>'+esc(discFor(st2.trainee,x.b).join("; "))+'</small></td>':'<td><div class="mini"><div class="bar"><i style="width:'+pct(x.r.cop)+'%"></i></div><span>'+pct(x.r.cop)+'%</span></div>'+miss+'</td><td><div class="mini"><div class="bar"><i style="width:'+pct(x.r.per)+'%"></i></div><span>'+pct(x.r.per)+'%</span></div></td>')+
+    '<td>'+fascia+'</td>'+(titOn()?titCell(st2.trainee,x.b):'')+'</tr>';
+  });
+  $("res2").innerHTML=t+'</tbody></table></div>';
+}
+var st3={cls:"",unit:-1};
+function fillClass3(){
+  var html=$("sel-trainee").innerHTML;$("sel3-class").innerHTML=html;
+}
+function fillUnit3(){
+  var html=EMPTY,groups={},us=st3.cls?unitsOf(st3.cls):[];
+  us.forEach(function(u,i){var t=typeOf(u.l);(groups[t]=groups[t]||[]).push({i:i,u:u})});
+  Object.keys(groups).sort().forEach(function(t){
+    html+='<optgroup label="'+esc(t)+'">'+groups[t].map(function(x){return '<option value="'+x.i+'">'+esc(shortUnit(x.u.l))+' — '+x.u.a.length+(x.u.a.length===1?' materia':' materie')+'</option>'}).join("")+'</optgroup>';
+  });
+  $("sel3-unit").innerHTML=html;$("sel3-unit").value=st3.unit>=0?st3.unit:"";
+  $("step3-unit").hidden=!us.length;
+  $("unit3-hint").textContent=st3.cls?(us.length?us.length+(us.length===1?" indirizzo disponibile.":" indirizzi disponibili."):""):"Scegli prima la CdC.";
+}
+function render3(){
+  var c=st3.cls?DATA.classes[st3.cls]:null,us=st3.cls?unitsOf(st3.cls):[];
+  if(!c){$("res3").innerHTML='<p class="hint">Scegli una classe di concorso.</p>';$("rank3").innerHTML="";return}
+  var h='<p style="margin:0 0 10px"><b>'+esc(st3.cls)+'</b> · '+esc(c.den)+'</p>'+cnote(st3.cls);
+  var u=st3.unit>=0?us[st3.unit]:null;
+  if(!us.length) h+='<p class="hint">La Tabella A non indica indirizzi né materie per questa CdC.</p>';
+  else if(!u) h+='<p class="hint">Scegli l\'indirizzo, oppure clicca una riga dell\'elenco qui sotto.</p>';
+  else {
+    h+='<p class="hint" style="margin:10px 0">'+esc(u.l)+'</p><p style="margin:0 0 8px"><b>'+u.a.length+(u.a.length===1?' materia insegnabile':' materie insegnabili')+'</b></p>';
+    u.a.forEach(function(i){var m=subj(i);h+='<div class="chip on" style="background:var(--neutral);border-color:var(--line)">'+esc(m[0])+(m[1]?'<small>'+esc(m[1])+'</small>':'')+'</div>'});
+    if(u.n) h+='<p class="note" style="margin-top:12px">'+esc(u.n)+'</p>';
+    if(isB(st3.cls)) h+='<p class="hint" style="margin-top:10px">CdC B: le «materie» sono i laboratori e le discipline in compresenza della Tabella B.</p>';
+  }
+  $("res3").innerHTML=h;
+  var t='<thead><tr><th>Indirizzo, articolazione, opzione</th><th>Materie</th></tr></thead><tbody>';
+  us.forEach(function(x,i){t+='<tr class="'+(i===st3.unit?'sel':'')+'"><td><button type="button" data-u="'+i+'"><b>'+esc(shortUnit(x.l))+'</b><span class="nm">'+esc(typeOf(x.l))+'</span></button></td><td>'+x.a.length+'</td></tr>'});
+  $("rank3").innerHTML=t+'</tbody>';
+}
+function init3(){
+  fillClass3();
+  $("sel3-class").addEventListener("change",function(e){st3.cls=e.target.value;st3.unit=-1;fillUnit3();render3()});
+  $("sel3-unit").addEventListener("change",function(e){st3.unit=e.target.value===""?-1:+e.target.value;render3()});
+  $("rank3").addEventListener("click",function(e){var b=e.target.closest("button[data-u]");if(!b)return;st3.unit=+b.getAttribute("data-u");$("sel3-unit").value=st3.unit;render3()});
+  st3.cls="";$("sel3-class").value="";fillUnit3();render3();
+}
+function setMode(m){
+  $("mode1").hidden=m!==1;$("mode2").hidden=m!==2;$("mode3").hidden=m!==3;
+  $("tab1").setAttribute("aria-selected",m===1);$("tab2").setAttribute("aria-selected",m===2);$("tab3").setAttribute("aria-selected",m===3);
+  $("flagbox").hidden=m===3;
+}
+function init2(){
+  $("sel2-trainee").addEventListener("change",function(e){st2.trainee=e.target.value;st2.unit=-1;fillUnit2();render2()});
+  $("sel2-unit").addEventListener("change",function(e){st2.unit=e.target.value===""?-1:+e.target.value;fillUnit2();render2()});
+  document.querySelector(".tabs").addEventListener("click",function(e){var b=e.target.closest(".tab");if(b)setMode(+b.getAttribute("data-mode"))});
+  $("res2").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-b]");if(!b)return;
+    var u=special(st2.trainee)?null:unitsOf(st2.trainee)[st2.unit],tut=b.getAttribute("data-b");
+    setTrainee(st2.trainee,tut);
+    if(u){var rs=unitRows();for(var i=0;i<rs.length;i++){if(rs[i].u.l===u.l){st.unit=rs[i].i;break}}}
+    fillUnit();fillSubjList();render();setMode(1);
+  });
+  st2.trainee="";$("sel2-trainee").value="";fillUnit2();render2();
+}
+function init(){
+  fillTrainee();
+  $("flag-tit").addEventListener("change",function(){render();render2()});
+  $("sel-trainee").addEventListener("change",function(e){setTrainee(e.target.value)});
+  $("sel-unit").addEventListener("change",function(e){st.unit=e.target.value===""?-1:+e.target.value;st.off={};fillUnit();fillSubjList();render()});
+  $("sel-tutor").addEventListener("change",function(e){st.tutor=e.target.value;st.unit=-1;st.off={};fillUnit();fillSubjList();render()});
+  $("subjlist").addEventListener("change",function(e){var i=e.target.getAttribute("data-i");if(i===null)return;if(e.target.checked)delete st.off[i];else st.off[i]=1;render()});
+  $("reset-subj").addEventListener("click",function(){st.off={};fillSubjList();render()});
+  $("rank").addEventListener("click",function(e){var b=e.target.closest("button[data-u]");if(!b)return;st.unit=+b.getAttribute("data-u");st.off={};fillUnit();fillSubjList();render()});
+  // stato iniziale: nessuna CdC selezionata
+  init2();
+  init3();
+  setTrainee("");
+}
+fetch("data.json").then(function(r){return r.json()}).then(function(d){DATA=d;applyReform();init()}).catch(function(){
+  document.querySelector(".grid").innerHTML='<p class="err">Non riesco a caricare i dati. Riapri la pagina.</p>';
+});
+})();
+</script>
+</body>
+</html>
